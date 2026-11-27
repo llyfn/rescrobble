@@ -49,6 +49,35 @@ describe("LastFmReader", () => {
     expect(urls[0]!.searchParams.get("method")).toBe("artist.search");
   });
 
+  it("lists an artist's most-played tracks under the name Last.fm corrects it to", async () => {
+    const { reader, urls } = readerAnswering({ toptracks: { track: [
+      { name: "Creep", artist: { name: "Radiohead" } },
+      { name: "No Surprises", artist: { name: "Radiohead" } },
+    ] } });
+
+    expect(await reader.getTopTracks("radiohead")).toEqual([
+      { artist: "Radiohead", track: "Creep" },
+      { artist: "Radiohead", track: "No Surprises" },
+    ]);
+    expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({ method: "artist.getTopTracks", artist: "radiohead", autocorrect: "1", limit: "100" });
+  });
+
+  it("lists an artist's most-played albums with their art", async () => {
+    const { reader, urls } = readerAnswering({ topalbums: { album: { name: "OK Computer", artist: { name: "Radiohead" }, image: art("62d26c6cb4ac4bdccb8f3a2a0fd55421") } } });
+
+    expect(await reader.getTopAlbums("Radiohead")).toEqual([
+      { artist: "Radiohead", album: "OK Computer", image: "https://lastfm.freetls.fastly.net/i/u/174s/62d26c6cb4ac4bdccb8f3a2a0fd55421.png" },
+    ]);
+    expect(urls[0]!.searchParams.get("method")).toBe("artist.getTopAlbums");
+  });
+
+  it("lists nothing for an artist Last.fm doesn't know", async () => {
+    const { reader } = readerAnswering({ error: 6, message: "The artist you supplied could not be found" }, 200);
+
+    expect(await reader.getTopTracks("radioh")).toEqual([]);
+    expect(await reader.getTopAlbums("radioh")).toEqual([]);
+  });
+
   it("finds the album a track is filed under, with its art", async () => {
     const { reader, urls } = readerAnswering({ track: { name: "Paranoid Android", album: { title: "OK Computer", image: art("62d26c6cb4ac4bdccb8f3a2a0fd55421") } } });
 

@@ -89,6 +89,19 @@ export class LastFmReader {
     return asList((body as ArtistSearchResponse).results?.artistmatches?.artist).map((m) => m.name);
   }
 
+  /** An artist's most-played tracks, most played first; none when Last.fm doesn't know the artist. */
+  async getTopTracks(artist: string, options: { limit?: number; signal?: AbortSignal } = {}): Promise<TrackMatch[]> {
+    const body = await this.getUnlessNotFound("artist.getTopTracks", { artist, autocorrect: "1", limit: String(options.limit ?? 100) }, options.signal);
+    return asList((body as TopTracksResponse | null)?.toptracks?.track).map((t) => ({ artist: t.artist.name, track: t.name }));
+  }
+
+  /** An artist's most-played albums with their art, most played first; none when Last.fm doesn't know the artist. */
+  async getTopAlbums(artist: string, options: { limit?: number; signal?: AbortSignal } = {}): Promise<AlbumMatch[]> {
+    const body = await this.getUnlessNotFound("artist.getTopAlbums", { artist, autocorrect: "1", limit: String(options.limit ?? 100) }, options.signal);
+    return asList((body as TopAlbumsResponse | null)?.topalbums?.album)
+      .map((a) => ({ artist: a.artist.name, album: a.name, image: imageUrl(a.image) }));
+  }
+
   /** The album of a track, or null when Last.fm doesn't know the track or files it under no album. */
   async getTrackAlbum(artist: string, track: string, options: { signal?: AbortSignal } = {}): Promise<TrackAlbum | null> {
     let body: unknown;
@@ -151,6 +164,15 @@ export class LastFmReader {
       totalPages: Number(attr?.totalPages ?? 0),
       total: Number(attr?.total ?? 0),
     };
+  }
+
+  private async getUnlessNotFound(method: string, params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
+    try {
+      return await this.get(method, params, signal);
+    } catch (e) {
+      if (e instanceof LastFmError && e.code === NOT_FOUND) return null;
+      throw e;
+    }
   }
 
   private async get(method: string, params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
@@ -221,4 +243,12 @@ interface AlbumInfoResponse {
 
 interface TrackSearchResponse {
   results?: { trackmatches?: { track?: { name: string; artist: string } | { name: string; artist: string }[] } };
+}
+
+interface TopTracksResponse {
+  toptracks?: { track?: { name: string; artist: { name: string } } | { name: string; artist: { name: string } }[] };
+}
+
+interface TopAlbumsResponse {
+  topalbums?: { album?: { name: string; artist: { name: string }; image?: LastFmImage[] } | { name: string; artist: { name: string }; image?: LastFmImage[] }[] };
 }

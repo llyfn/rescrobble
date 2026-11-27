@@ -14,13 +14,15 @@ interface Props<T> {
   renderOption: (option: T) => ReactNode;
   error?: string;
   placeholder?: string;
+  /** Characters needed before suggestions show; 0 also lists them when the empty field is focused. */
+  minChars?: number;
 }
 
 /** A text field with suggestions, following the ARIA combobox pattern. Free typing always works. */
-export function Combobox<T>({ id, label, name, value, onChange, search, onPick, optionKey, renderOption, error, placeholder }: Props<T>) {
+export function Combobox<T>({ id, label, name, value, onChange, search, onPick, optionKey, renderOption, error, placeholder, minChars }: Props<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const options = useSuggestions(open ? value : "", search);
+  const options = useSuggestions(open ? value : "", search, open ? minChars : undefined);
   const expanded = open && options.length > 0;
   const listId = `${id}-list`;
   const input = useRef<HTMLInputElement>(null);
@@ -72,6 +74,7 @@ export function Combobox<T>({ id, label, name, value, onChange, search, onPick, 
             setActive(-1);
           }}
           onKeyDown={onKeyDown}
+          onFocus={() => !value && setOpen(true)}
           onBlur={() => setOpen(false)}
         />
         {value && (

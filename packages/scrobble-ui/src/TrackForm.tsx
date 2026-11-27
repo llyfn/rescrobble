@@ -1,11 +1,13 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
-import { checkTimestamp, type AlbumMatch, type TrackMatch } from "@rescrobble/core";
+import { checkTimestamp, type TrackMatch } from "@rescrobble/core";
 import { Art } from "./Art.tsx";
+import { matching, searchArtistAlbums, useArtistLists } from "./artistLists.ts";
 import { Combobox } from "./Combobox.tsx";
 import { useLastFmReader } from "./lastfm.ts";
 import { useTransport } from "./context.ts";
 import { describeFailure } from "./failures.ts";
 import { submitScrobbles, type Outcome, type ScrobbleEntry } from "./scrobbles.ts";
+import { SUGGEST_MIN_CHARS } from "./suggestions.ts";
 import { strings } from "./strings.ts";
 import { fromLocalInputValue, nowSeconds, toLocalInputValue } from "./time.ts";
 
@@ -42,23 +44,27 @@ export function TrackForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
   const albumFromTrack = useRef(false);
   const albumLookup = useRef<AbortController | null>(null);
   const reader = useLastFmReader();
+  const lists = useArtistLists(reader);
+  const knownArtist = artist.trim();
+  /** With an artist entered, its own tracks come first; Last.fm search is the fallback once two characters are typed. */
   const searchTracks = useCallback(
-    async (query: string, signal: AbortSignal): Promise<TrackMatch[]> =>
-      reader ? reader.searchTracks(query, { artist: artist.trim() || undefined, signal }) : [],
-    [reader, artist],
+    async (query: string, signal: AbortSignal): Promise<TrackMatch[]> => {
+      if (!reader) return [];
+      if (knownArtist) {
+        const own = matching(await lists.tracks(knownArtist), query, (m) => m.track);
+        if (own.length > 0 || query.trim().length < SUGGEST_MIN_CHARS) return own;
+      }
+      return reader.searchTracks(query, { artist: knownArtist || undefined, signal });
+    },
+    [reader, lists, knownArtist],
   );
   const searchArtists = useCallback(
     async (query: string, signal: AbortSignal): Promise<string[]> => (reader ? reader.searchArtists(query, { signal }) : []),
     [reader],
   );
   const searchAlbums = useCallback(
-    async (query: string, signal: AbortSignal): Promise<AlbumMatch[]> => {
-      if (!reader) return [];
-      const matches = await reader.searchAlbums(query, { signal });
-      const wanted = artist.trim().toLowerCase();
-      return wanted ? matches.filter((m) => m.artist.toLowerCase().includes(wanted)) : matches;
-    },
-    [reader, artist],
+    (query: string, signal: AbortSignal) => (reader ? searchArtistAlbums(reader, lists, knownArtist, query, signal) : Promise.resolve([])),
+    [reader, lists, knownArtist],
   );
 
   function changeTrack(value: string) {
@@ -128,6 +134,7 @@ export function TrackForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
         value={track}
         onChange={changeTrack}
         search={searchTracks}
+        minChars={knownArtist ? 0 : undefined}
         onPick={(match) => {
           setArtist(match.artist);
           changeTrack(match.track);
@@ -161,6 +168,7 @@ export function TrackForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
         value={album}
         onChange={changeAlbum}
         search={searchAlbums}
+        minChars={knownArtist ? 0 : undefined}
         onPick={(match) => {
           changeAlbum(match.album);
           if (!artist.trim()) setArtist(match.artist);

@@ -206,3 +206,103 @@ describe("the Add track form", () => {
     expect(screen.queryByRole("button", { name: "Clear Track" })).not.toBeInTheDocument();
   });
 });
+
+/** Answers artist.getTopTracks and artist.getTopAlbums for Radiohead, and Last.fm's "not found" for anyone else. Other methods fall through. */
+function lastFmArtistLists() {
+  const requests: string[] = [];
+  server.use(http.get(LASTFM_API_URL, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const method = params.get("method");
+    if (method !== "artist.getTopTracks" && method !== "artist.getTopAlbums") return;
+    requests.push(`${method} ${params.get("artist")}`);
+    if (params.get("artist")?.toLowerCase() !== "radiohead") return HttpResponse.json({ error: 6, message: "The artist you supplied could not be found" });
+    if (method === "artist.getTopTracks") {
+      return HttpResponse.json({ toptracks: { track: ["Creep", "No Surprises", "Karma Police", "Let Down", "Paranoid Android"].map((name) => ({ name, artist: { name: "Radiohead" } })) } });
+    }
+    return HttpResponse.json({ topalbums: { album: [
+      { name: "OK Computer", artist: { name: "Radiohead" }, image: [{ size: "large", "#text": "https://lastfm.freetls.fastly.net/i/u/174s/ok.png" }] },
+      { name: "Kid A", artist: { name: "Radiohead" }, image: [] },
+    ] } });
+  }));
+  return requests;
+}
+
+const optionNames = (list: HTMLElement) => within(list).getAllByRole("option").map((o) => o.textContent);
+
+describe("suggestions from the artist entered", () => {
+  it("lists the artist's most-played tracks as soon as Track is focused", async () => {
+    lastFmArtistLists();
+    const { user } = await renderSignedIn();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.click(input("Track"));
+
+    expect(optionNames(await suggestionList())).toEqual(["CreepRadiohead", "No SurprisesRadiohead", "Karma PoliceRadiohead", "Let DownRadiohead", "Paranoid AndroidRadiohead"]);
+  });
+
+  it("narrows the artist's tracks as you type, names that start with it first", async () => {
+    const searches = lastFmTrackSearch(() => []);
+    lastFmArtistLists();
+    const { user } = await renderSignedIn();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.type(input("Track"), "p");
+
+    await waitFor(async () => expect(optionNames(await suggestionList())).toEqual(["Paranoid AndroidRadiohead", "CreepRadiohead", "No SurprisesRadiohead", "Karma PoliceRadiohead"]));
+    expect(searches).toHaveLength(0);
+  });
+
+  it("falls back to Last.fm search when none of the artist's tracks match", async () => {
+    const searches = lastFmTrackSearch(() => [["Radiohead", "True Love Waits"]]);
+    lastFmArtistLists();
+    const { user } = await renderSignedIn();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.type(input("Track"), "true lo");
+
+    await waitFor(async () => expect(optionNames(await suggestionList())).toEqual(["True Love WaitsRadiohead"]));
+    expect(searches.at(-1)).toMatchObject({ track: "true lo", artist: "Radiohead" });
+  });
+
+  it("asks Last.fm for an artist's list only once", async () => {
+    lastFmTrackSearch(() => []);
+    const requests = lastFmArtistLists();
+    const { user } = await renderSignedIn();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.type(input("Track"), "cr");
+    await waitFor(async () => expect(optionNames(await suggestionList())).toEqual(["CreepRadiohead"]));
+    await user.clear(input("Track"));
+    await user.type(input("Track"), "ka");
+    await waitFor(async () => expect(optionNames(await suggestionList())).toEqual(["Karma PoliceRadiohead"]));
+
+    expect(requests.filter((r) => r.startsWith("artist.getTopTracks"))).toEqual(["artist.getTopTracks Radiohead"]);
+  });
+
+  it("lists the artist's albums with their art when Album is focused", async () => {
+    lastFmArtistLists();
+    const { user, container } = await renderSignedIn();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.click(input("Album"));
+
+    const list = await screen.findByRole("listbox", { name: "Album suggestions" });
+    expect(optionNames(list)).toEqual(["OK ComputerRadiohead", "Kid ARadiohead"]);
+    expect([...container.querySelectorAll(".rs-listbox .rs-art")].map((a) => a.getAttribute("src"))).toEqual(["https://lastfm.freetls.fastly.net/i/u/174s/ok.png", null]);
+  });
+
+  it("works as before for an artist Last.fm doesn't know", async () => {
+    const searches = lastFmTrackSearch(() => [["Radiohead", "Creep"]]);
+    lastFmArtistLists();
+    const { user } = await renderSignedIn();
+
+    await user.type(input("Artist"), "radioh");
+    await user.click(input("Track"));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByRole("listbox", { name: "Track suggestions" })).not.toBeInTheDocument();
+
+    await user.type(input("Track"), "cr");
+    expect(optionNames(await suggestionList())).toEqual(["CreepRadiohead"]);
+    expect(searches.at(-1)).toMatchObject({ track: "cr", artist: "radioh" });
+  });
+});

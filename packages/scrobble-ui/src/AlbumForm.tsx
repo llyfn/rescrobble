@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, useRef, useState, type FormEvent } from "r
 import { checkTimestamp, timeAlbum, type Album, type AlbumMatch } from "@rescrobble/core";
 import { useTransport } from "./context.ts";
 import { Art } from "./Art.tsx";
+import { searchArtistAlbums, useArtistLists } from "./artistLists.ts";
 import { Combobox } from "./Combobox.tsx";
 import { describeFailure } from "./failures.ts";
 import { useLastFmReader } from "./lastfm.ts";
@@ -37,14 +38,12 @@ export function AlbumForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
 
+  const lists = useArtistLists(reader);
+  const knownArtist = artist.trim();
   const searchAlbums = useCallback(
-    async (query: string, signal: AbortSignal): Promise<AlbumMatch[]> => {
-      if (!reader) return [];
-      const matches = await reader.searchAlbums(query, { signal });
-      const wanted = artist.trim().toLowerCase();
-      return wanted ? matches.filter((m) => m.artist.toLowerCase().includes(wanted)) : matches;
-    },
-    [reader, artist],
+    (query: string, signal: AbortSignal): Promise<AlbumMatch[]> =>
+      reader ? searchArtistAlbums(reader, lists, knownArtist, query, signal) : Promise.resolve([]),
+    [reader, lists, knownArtist],
   );
   const searchArtists = useCallback(
     async (query: string, signal: AbortSignal): Promise<string[]> => (reader ? reader.searchArtists(query, { signal }) : []),
@@ -136,6 +135,17 @@ export function AlbumForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
         </div>
       )}
       <Combobox
+        id={`${id}-artist`}
+        name="artist"
+        label={a.artist}
+        value={artist}
+        onChange={changeArtist}
+        search={searchArtists}
+        onPick={changeArtist}
+        optionKey={(name) => name}
+        renderOption={(name) => <span>{name}</span>}
+      />
+      <Combobox
         id={`${id}-album`}
         name="album"
         label={a.album}
@@ -145,6 +155,7 @@ export function AlbumForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
           setLoaded(null);
         }}
         search={searchAlbums}
+        minChars={knownArtist ? 0 : undefined}
         onPick={(match) => {
           setArtist(match.artist);
           setAlbumName(match.album);
@@ -158,17 +169,6 @@ export function AlbumForm({ onResults }: { onResults: (entries: ScrobbleEntry[],
             <span className="rs-option__secondary">{match.artist}</span>
           </>
         )}
-      />
-      <Combobox
-        id={`${id}-artist`}
-        name="artist"
-        label={a.artist}
-        value={artist}
-        onChange={changeArtist}
-        search={searchArtists}
-        onPick={changeArtist}
-        optionKey={(name) => name}
-        renderOption={(name) => <span>{name}</span>}
       />
 
       {lookupNotice && (

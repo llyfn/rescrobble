@@ -61,11 +61,32 @@ afterEach(() => {
 });
 
 describe("finding an album", () => {
-  it("asks for the album first, then the artist", async () => {
+  it("asks for the artist first, then the album", async () => {
     await openAlbumTab();
 
     const fields = [...document.querySelectorAll("form label")].map((l) => l.textContent);
-    expect(fields).toEqual(["Album", "Artist"]);
+    expect(fields).toEqual(["Artist", "Album"]);
+  });
+
+  it("lists the artist's albums when Album is focused, and loads the one picked", async () => {
+    const lookups = lastFmAlbum("Radiohead", "OK Computer", radiohead);
+    server.use(http.get(LASTFM_API_URL, ({ request }) => {
+      if (new URL(request.url).searchParams.get("method") !== "artist.getTopAlbums") return;
+      return HttpResponse.json({ topalbums: { album: [
+        { name: "OK Computer", artist: { name: "Radiohead" }, image: [] },
+        { name: "Kid A", artist: { name: "Radiohead" }, image: [] },
+      ] } });
+    }));
+    const { user } = await openAlbumTab();
+
+    await user.type(input("Artist"), "Radiohead");
+    await user.click(input("Album"));
+    const list = await screen.findByRole("listbox", { name: "Album suggestions" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["OK ComputerRadiohead", "Kid ARadiohead"]);
+    await user.click(within(list).getByRole("option", { name: /^OK Computer/ }));
+
+    expect(await screen.findByRole("list", { name: "OK Computer" })).toBeInTheDocument();
+    expect(lookups).toEqual(["Radiohead / OK Computer"]);
   });
 
   it("loads the tracklist when an album suggestion is picked", async () => {
