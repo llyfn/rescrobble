@@ -55,6 +55,13 @@ export function isCookieRequestFromElsewhere(request: Request, config: Config): 
 }
 
 /**
+ * Firefox gives each installation of an extension its own random UUID origin, so the Firefox Extension
+ * can't be named exactly. Approving any of them is safe: approval never includes credentials, and only
+ * the Extension holds a bearer token.
+ */
+const FIREFOX_EXTENSION = /^moz-extension:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
  * Only the Web App and the Extension may call the backend from a browser. Credentials are not
  * allowed cross-origin: the Web App is served from the same origin, and the Extension sends a bearer token.
  */
@@ -62,7 +69,7 @@ function allowedOrigin(request: Request, config: Config): string | null {
   const origin = request.headers.get("Origin");
   if (origin === null) return null;
   const allowed = [new URL(config.publicBaseUrl).origin, `chrome-extension://${config.extensionId}`];
-  return allowed.includes(origin.toLowerCase()) ? origin : null;
+  return allowed.includes(origin.toLowerCase()) || FIREFOX_EXTENSION.test(origin.toLowerCase()) ? origin : null;
 }
 
 export function preflight(request: Request, config: Config): Response {

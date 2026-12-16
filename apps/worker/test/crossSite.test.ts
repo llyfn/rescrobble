@@ -7,6 +7,7 @@ freezeClock();
 const oneScrobble = { scrobbles: [{ artist: "Cher", track: "Believe", timestamp: HOUR_AGO }] };
 
 const ELSEWHERE = "https://evil.example";
+const FIREFOX_EXTENSION = "moz-extension://0f8e4c2a-6b1d-4e3f-9a7c-5d2b8e1f4a60";
 const signedIn = () => lastFm(() => lastFmJson(sessionJson("rj", "session-key-123")));
 
 const preflight = (origin: string) =>
@@ -46,6 +47,25 @@ describe("cross-site protection", () => {
     expect(withoutOrigin.status).toBe(200);
   });
 
+  it("accepts the Firefox Extension's bearer submission with CORS approval but no credentials", async () => {
+    scrobblingLastFm();
+    const auth = await signInWithBearer();
+
+    const response = await browser(FIREFOX_EXTENSION).post("/api/scrobbles", { headers: { Authorization: auth }, body: oneScrobble });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(FIREFOX_EXTENSION);
+    expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+  });
+
+  it("refuses a cookie submission from a Firefox extension's origin", async () => {
+    const lastFm = scrobblingLastFm();
+    const cookie = await signInWithCookie();
+
+    expect((await browser(FIREFOX_EXTENSION).post("/api/scrobbles", { headers: { Cookie: cookie }, body: oneScrobble })).status).toBe(403);
+    expect(lastFm.scrobbleForms()).toHaveLength(0);
+  });
+
   it("refuses a logout triggered by another site or without an Origin, keeping the session", async () => {
     signedIn();
     const cookie = await signInWithCookie();
@@ -58,8 +78,8 @@ describe("cross-site protection", () => {
     }
   });
 
-  it("approves preflights from the Web App and the Extension", async () => {
-    for (const origin of [WEB_APP, EXTENSION]) {
+  it("approves preflights from the Web App and the Extension in Chrome and Firefox", async () => {
+    for (const origin of [WEB_APP, EXTENSION, FIREFOX_EXTENSION]) {
       const response = await preflight(origin);
 
       expect(response.status, origin).toBe(200);
@@ -72,7 +92,7 @@ describe("cross-site protection", () => {
   });
 
   it("gives preflights and requests from any other origin no CORS approval", async () => {
-    for (const origin of [ELSEWHERE, "chrome-extension://someotherextension", "http://rescrobble.test"]) {
+    for (const origin of [ELSEWHERE, "chrome-extension://someotherextension", "http://rescrobble.test", "moz-extension://not-a-uuid", "moz-extension://0f8e4c2a-6b1d-4e3f-9a7c-5d2b8e1f4a60.evil.example"]) {
       expect((await preflight(origin)).headers.get("Access-Control-Allow-Origin"), origin).toBeNull();
       expect((await browser(origin).get("/api/config")).headers.get("Access-Control-Allow-Origin"), origin).toBeNull();
     }

@@ -5,7 +5,16 @@ declare global {
   interface Window {
     __rescrobbleSite?: boolean;
   }
+  /** Firefox only: the page's own fetch, as opposed to the content script's. */
+  var content: { fetch: typeof fetch } | undefined;
 }
+
+/**
+ * Firefox sends a content script's own fetch as the extension rather than as the page, so last.fm's
+ * CSRF and Origin checks would refuse it; `content.fetch` sends it as the page, like Chrome's fetch does.
+ */
+const pageFetch: typeof fetch = (input, init) =>
+  import.meta.env.FIREFOX && globalThis.content ? globalThis.content.fetch(input, init) : window.fetch(input, init);
 
 /**
  * Injected into the background last.fm tab on demand. Its requests are same-origin, so they carry the
@@ -18,7 +27,7 @@ export default defineContentScript({
     if (window.__rescrobbleSite) return;
     window.__rescrobbleSite = true;
     const site = new LastFmSite(
-      (input, init) => window.fetch(input, init),
+      pageFetch,
       () => document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1] ?? null,
     );
 
