@@ -8,7 +8,7 @@ Use the [Web App](https://rescrobble.llyfn.workers.dev), or install the [browser
 
 ### Add scrobbles
 
-- **A single track:** enter the artist and track, pick from Last.fm's suggestions as you type, and set when you played it.
+- **A single track:** enter the artist and track, pick from Last.fm's suggestions as you type, and set when you played it. Once the artist is in, its most-played tracks and albums are listed before you type anything.
 - **A whole album:** find the album, untick anything you skipped, and set when you started listening. Each track is timed from the one before it, using its length on Last.fm.
 - **Honest results:** every scrobble reports back whether Last.fm added it, corrected the name, or ignored it and why.
 - **Safe times:** Last.fm only accepts plays from the last 14 days, so older or future times are caught before anything is sent.
