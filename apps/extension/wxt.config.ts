@@ -19,7 +19,7 @@ export default defineConfig({
               id: "rescrobble@llyfn",
               // The first version with Firefox's own data collection consent, which data_collection_permissions needs.
               strict_min_version: "140.0",
-              data_collection_permissions: { required: ["authenticationInfo"] },
+              data_collection_permissions: { required: ["authenticationInfo", "websiteContent"] },
             },
           },
         }
