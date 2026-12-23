@@ -27,3 +27,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm --filter @rescrobble/extension build:firefox
+      - run: pnpm --filter @rescrobble/extension lint:firefox

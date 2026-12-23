@@ -1,0 +1,28 @@
+{
+  "slug": "rescrobble",
+  "categories": {
+    "firefox": [
+      "photos-music-videos",
+      "social-communication"
+    ]
+  },
+  "summary": {
+    "en-US": "Find, fix and remove Last.fm scrobbles in bulk, and add the plays Last.fm missed."
+  },
+  "description": {
+    "en-US": "rescrobble keeps a copy of your Last.fm listening history in your browser so you can find and correct scrobbles in bulk.\n\n- **Find:** filter your whole history by artist, album, track and date, or find duplicates, and select the scrobbles you want to change.\n- **Fix:** correct artist, album and track names, with a preview of every change before it applies. Editing needs Last.fm Pro, because last.fm only offers it to Pro accounts.\n- **Delete:** remove scrobbles you never meant to make.\n- **Add:** log plays Last.fm missed: a single track right from the toolbar popup, with suggestions from the artist's most-played tracks and albums, or a whole album timed from each track's length.\n- **Look back:** every change is kept in a change log on your device.\n\nYou sign in on last.fm, so rescrobble never sees your password. Last.fm's API can't edit or delete scrobbles, so the extension makes those changes on last.fm itself, in a background tab signed in as you. Your copy of your history and your change log stay in your browser.\n\nPowered by AudioScrobbler. rescrobble is a non-commercial, open-source project: https://github.com/llyfn/rescrobble"
+  },
+  "homepage": {
+    "en-US": "https://github.com/llyfn/rescrobble"
+  },
+  "support_url": {
+    "en-US": "https://github.com/llyfn/rescrobble/issues"
+  },
+  "version": {
+    "license": "MIT",
+    "compatibility": [
+      "firefox"
+    ],
+    "approval_notes": "The extension needs a Last.fm account. A free one can sign in, sync, filter, add and delete scrobbles; editing needs Last.fm Pro, because last.fm only offers it to Pro accounts.\n\nTo test:\n1. Open the toolbar popup, click \"Log in with Last.fm\", and sign in from the tab that opens.\n2. Sync your history in that tab. Adding a scrobble from the popup or the full view gives a new account something to work with.\n3. To delete or edit, also be logged in at https://www.last.fm in the same Firefox profile. Select scrobbles, review the preview and confirm. The change runs in a background last.fm tab.\n\nPermissions:\n- identity: opens Last.fm's approval page and receives its sign-in token.\n- storage: keeps the username and rescrobble's encrypted sign-in token.\n- unlimitedStorage: keeps a local copy of the listening history, which can be hundreds of thousands of scrobbles.\n- tabs: opens or focuses the full view from the popup, and opens the background last.fm tab.\n- scripting and https://www.last.fm/*: runs the bundled content script in that last.fm tab to edit and delete scrobbles, which the Last.fm API can't do.\n- https://ws.audioscrobbler.com/*: reads history and suggestions from the Last.fm API.\n- https://rescrobble.llyfn.workers.dev/*: completes sign-in and signs added scrobbles with the Last.fm API secret, which can't ship in an extension. Its source is in apps/worker.\n\nNo remote code is loaded. The two innerHTML warnings from the linter come from ReactDOM; the extension's own code never uses innerHTML.\n\nBuilding from the source archive:\n- Built on Ubuntu (x86-64) with Node.js 26 and pnpm 12.18.0 (npm install -g pnpm@12.18.0). All build tools are open source, run locally and are pinned in pnpm-lock.yaml.\n- From the archive's root: pnpm install --frozen-lockfile, then pnpm --filter @rescrobble/extension zip:firefox\n- The package is written to apps/extension/.output/rescrobble-<version>-firefox.zip, and its files to apps/extension/.output/firefox-mv3/ (a hidden folder).\n- apps/extension is the extension, built with WXT, which bundles and minifies with Vite. packages/* is code it shares with the web app. apps/worker (the server) and apps/web (the web app) are not part of the extension."
+  }
+}

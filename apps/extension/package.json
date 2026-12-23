@@ -9,6 +9,7 @@
     "build:firefox": "wxt build -b firefox --mv3",
     "zip": "WXT_BACKEND_ORIGIN=https://rescrobble.llyfn.workers.dev wxt zip",
     "zip:firefox": "WXT_BACKEND_ORIGIN=https://rescrobble.llyfn.workers.dev wxt zip -b firefox --mv3",
+    "lint:firefox": "web-ext lint --source-dir .output/firefox-mv3",
     "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",
     "test": "TZ=UTC vitest run"
@@ -32,6 +33,7 @@
     "msw": "3.0.4",
     "vite": "8.3.6",
     "vitest": "5.1.0",
+    "web-ext": "10.10.0",
     "wxt": "0.21.5"
   }
 }
